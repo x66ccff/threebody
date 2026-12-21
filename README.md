@@ -1,14 +1,32 @@
 # threebody
 
-Which conclusions about a Newtonian three-body orbit follow directly from its initial conditions? **threebody** checks sufficient conditions for bounded motion and escape. A separate search tool suggests two planar velocity directions to investigate. The core library uses only the Python standard library.
+[![PyPI version](https://img.shields.io/pypi/v/threebody?color=356AC3)](https://pypi.org/project/threebody/)
+[![v0.1.0 body relabeling, 9/24 matches (37.5%)](https://img.shields.io/badge/v0.1.0%20%7C%20body%20relabeling-9%2F24%20%2837.5%25%29-356AC3)](#body-relabeling)
 
-Python 3.10+ · MIT · Research software
+**Will three bodies stay together, or will one escape?** Give `threebody` their masses, positions and velocities. It checks what can be determined from that starting state and returns `UNKNOWN` when the available tests are inconclusive.
+
+![Two systems start at the same positions. All three bodies stay together on the left. The red body escapes on the right.](assets/threebody.gif)
+
+Both examples start with the same masses and positions. On the right, the red body starts at the same speed but in a direction tilted by **21.2°**. Watch it pull away as the other two orbit each other.
+
+The labels come from the package’s research rules. The paths are separate numerical simulations, shown on a shared clock with the right view zooming out.
+
+## Try it
+
+Python 3.10+ · Standard library only · MIT
 
 ~~~sh
 python -m pip install threebody
 ~~~
 
-## Check an initial state
+~~~python
+from threebody import classify, example
+
+print(classify(**example(0)).label)    # BOUNDED
+print(classify(**example(192)).label)  # HYPERBOLIC_ESCAPE
+~~~
+
+## Check your own initial state
 
 ~~~python
 from threebody import classify
@@ -54,6 +72,34 @@ for result in classify_many(example(k) for k in (0, 48, -48, 192)):
 ~~~
 
 The four examples are constructed research cases. Their outputs illustrate how labels work. They cannot be used to estimate population accuracy.
+
+## Body relabeling
+
+Renumbering the same three bodies should preserve the outcome and change the escapee's number accordingly. With the default settings in [threebody 0.1.0](https://pypi.org/project/threebody/0.1.0/), **9 of 24** orderings match the expected label and body number. The other 15 return `UNKNOWN`.
+
+Each of the four examples above has six possible orderings. A score of 100% means all 24 match. These are four physical systems, so this score measures sensitivity to numbering and cannot estimate accuracy on new orbits.
+
+<details>
+<summary>Reproduce the score with threebody 0.1.0</summary>
+
+~~~python
+from itertools import permutations
+from threebody import classify, example
+
+hits = 0
+for tilt, body in [(0, None), (48, 1), (-48, 2), (192, 3)]:
+    state = example(tilt)
+    for order in permutations(range(3)):
+        trial = {k: [v[i] for i in order] for k, v in state.items()}
+        expected = ("BOUNDED", None) if body is None else (
+            "HYPERBOLIC_ESCAPE", order.index(body - 1) + 1
+        )
+        result = classify(**trial)
+        hits += (result.label, result.single) == expected
+print(f"{hits}/24 ({hits / 24:.1%})")
+~~~
+
+</details>
 
 ## Choose an experiment
 
