@@ -26,6 +26,14 @@ print(classify(**example(0)).label)    # BOUNDED
 print(classify(**example(192)).label)  # HYPERBOLIC_ESCAPE
 ~~~
 
+## How it works
+
+**`classify()` checks the starting conditions without simulating the orbit.** It checks energy, geometry and motion. The default research mode also checks whether the input falls in a region with a precomputed outcome.
+
+![Three examples pass through the decision rules. A known region gives BOUNDED, the extra escape test identifies body 3, and an unresolved case returns UNKNOWN.](assets/decision-rules.gif)
+
+In the last two examples, only the red body's starting speed changes. With `refine=True`, an extra algebraic test identifies an escape at `0.792`. At `0.7919`, the same test is inconclusive, so the solver returns `UNKNOWN`.
+
 ## Check your own initial state
 
 ~~~python
