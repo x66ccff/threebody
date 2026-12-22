@@ -1,6 +1,7 @@
 # threebody
 
 [![PyPI version](https://img.shields.io/pypi/v/threebody?color=356AC3)](https://pypi.org/project/threebody/)
+[![MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-356AC3.svg)](https://github.com/x66ccff/threebody/blob/main/LICENSE)
 [![v0.1.0 body relabeling, 9/24 matches (37.5%)](https://img.shields.io/badge/v0.1.0%20%7C%20body%20relabeling-9%2F24%20%2837.5%25%29-356AC3)](#body-relabeling)
 
 **Will three bodies stay together, or will one escape?** Give `threebody` their masses, positions and velocities. It checks what can be determined from that starting state and returns `UNKNOWN` when the available tests are inconclusive.
@@ -13,7 +14,7 @@ The labels come from the package’s research rules. The paths are separate nume
 
 ## Try it
 
-Python 3.10+ · Standard library only · MIT
+Python 3.10+ · Standard library only
 
 ~~~sh
 python -m pip install threebody
@@ -148,5 +149,7 @@ The same commands work with python -m threebody. JSON keys follow the Python exa
 
 For research on idealized point masses. No external solver, account, GPU, or network access is required. No orbit planning or safety assurances are provided. Independent scrutiny is especially important for long-time mathematical claims. The package implements a subset of the research workflow.
 
-Kai Ruan · MIT license
+## License
+
+Copyright 2026 Kai Ruan. Released under the [MIT + NO CLAUDE License (MITNC-1.0)](https://github.com/x66ccff/threebody/blob/main/LICENSE).
 
