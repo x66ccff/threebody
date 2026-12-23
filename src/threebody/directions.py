@@ -60,7 +60,7 @@ def _components(m, r, w, G):
     stretch = tuple(
         tau * fsum(z[0] * z[k] * z[1] ** 2 for z in rows) / L for k in (3, 4)
     )
-    ratio = S / (2 * sum(m) * float(number(G)) * U)
+    ratio = S / (2 * fsum(m) * float(number(G)) * U)
     if not all(isfinite(x) for x in (*flow, *stretch, ratio)) or ratio <= 0:
         raise ValueError("Rescale the problem for floating-point diagnostics")
     return flow, stretch, ratio
@@ -123,12 +123,12 @@ def miracle1(masses, positions, velocities, G=1):
         raise ValueError("miracle1 requires nonzero speeds in the center-of-mass frame")
     angles = []
     for i, j in ((0, 1), (1, 2), (2, 0)):
-        c = sum(x * y for x, y in zip(v[i], v[j])) / (speed[i] * speed[j])
+        c = fsum(x * y for x, y in zip(v[i], v[j])) / (speed[i] * speed[j])
         angles.append(acos(max(-1.0, min(1.0, c))))
     a, b, c = angles
     if a + b < 1e-14:
         raise ValueError("Undefined velocity angle")
-    kin = sum(t * s * s for t, s in zip(m, speed)) / 2
+    kin = fsum(t * s * s for t, s in zip(m, speed)) / 2
     z = -10 * speed[0] * speed[1] * speed[2] / kin
     ratio = m[0] / m[1]
     prod = a * b * c
