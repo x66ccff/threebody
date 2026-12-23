@@ -138,3 +138,30 @@ class TestFlyby(unittest.TestCase):
             flyby_estimate(**d)
         with self.assertRaises(ValueError):
             flyby_estimate(**incoming(), single=0)
+
+    def test_outgoing_arc_bounds_strict_and_tight(self):
+        import math
+        from fractions import Fraction as F
+        from threebody._flyby import _outgoing_arc_bounds
+
+        def exact(g):
+            if g == 0:
+                return math.pi / 4, math.pi / 2
+            if g == 1:
+                return 1 / 3, 1.0
+            if g < 1:
+                s = math.sqrt(1 - g * g)
+                a = math.acos(g)
+                return (a - g * s) / (2 * s**3), a / s
+            s = math.sqrt(g * g - 1)
+            l = math.acosh(g)
+            return (g * s - l) / (2 * s**3), l / s
+
+        for num, den in [(0, 1), (1, 5), (1, 2), (1, 1), (2, 1), (5, 1)]:
+            g = F(num, den)
+            i_ub, j_ub = _outgoing_arc_bounds(g)
+            i_ex, j_ex = exact(float(g))
+            self.assertGreaterEqual(float(i_ub), i_ex)
+            self.assertGreaterEqual(float(j_ub), j_ex)
+            if g > 0:
+                self.assertLess(float(i_ub), math.pi / 4)

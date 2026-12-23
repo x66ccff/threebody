@@ -12,57 +12,124 @@ from ._outgoing import energy_hi, short
 _PI = F(355, 113)  # strict upper bound
 
 
-def _trial(p, c, beta, mu, nu, E, S, T, impact, h, P, D, incoming):
+def _outgoing_arc_bounds(gamma, steps=16):
+    """Strict rational upper bounds (I_ub, J_ub) for outgoing arc integrals.
+
+    For gamma = cos(theta_0) / sqrt(alpha) >= 0:
+        I(gamma) = int_0^inf du / (1 + 2*gamma*u + u^2)^2 = int_0^1 g(u) du
+        J(gamma) = int_0^inf du / (1 + 2*gamma*u + u^2)   = int_0^1 h(u) du
+    where g(u) = (1 + u^2) / (1 + 2*gamma*u + u^2)^2 and h(u) = 2 / (1 + 2*gamma*u + u^2).
+    Both g'(u) = -2*(2*gamma + u + u^3)/(1 + 2*gamma*u + u^2)^3 < 0 and
+    h'(u) = -4*(gamma + u)/(1 + 2*gamma*u + u^2)^2 < 0 on (0, 1], so the
+    left-endpoint Riemann sum is a strict rational upper bound, combined with
+    the elementary closed-form tail bounds.
+    """
+    if gamma <= 0:
+        return _PI / 4, _PI / 2
+    # Elementary closed-form tail bounds
+    if gamma <= 1:
+        i_tail = min(_PI / 4, F(1, 3) / gamma)
+        j_tail = min(_PI / 2, F(1, 1) / gamma)
+    else:
+        i_tail = min(F(1, 3), F(1, 2) / gamma)
+        j_tail = F(1, 1)
+    # Exact monotone left-endpoint Riemann sum on [0, 1]
+    # Use a short dyadic lower bound on gamma to keep Fraction denominators tiny.
+    g = F(short(gamma, False))
+    i_sum = F(0)
+    j_sum = F(0)
+    for m in range(steps):
+        u = F(m, steps)
+        u2 = u * u
+        den = 1 + 2 * g * u + u2
+        i_sum += (1 + u2) / (den * den)
+        j_sum += F(2) / den
+    return min(i_tail, i_sum / steps), min(j_tail, j_sum / steps)
+
+
+def _trial(p, c, beta, mu, nu, E, S, T, impact, h, P, D, incoming, cos0=F(0)):
     """Check the three inequalities for a proposed pair of length scales."""
     M = p + c
     if P <= beta * D:
-        return
+        return None
     z = beta * D / P
     Q = M * (mu / p) * D * D * (3 - 2 * z) / (1 - z) ** 2
     k = 2 if incoming else 1
     best = k * Q * _PI / (2 * P**3)
-    if S <= best:
-        return
-    # Bootstrap a positive point-mass energy floor when the excess is large.
-    sigma = max(F(0), S - F(8, 5) * best)
-    speed = 2 * M + P * sigma
-    alpha = 1 - (M + Q / P**2) / speed
-    if alpha <= 0:
-        return
-    # A first inward hit only traverses the approaching part of the curve.
-    root = roots(alpha)[0]
-    cost = Q * _PI / root
-    if incoming and impact - P * P * T - 2 * M * P <= cost / P:
-        return
-    loss = k * cost / (2 * P**3)
-    if S - loss <= sigma:
-        return
-    # Bound the integral of dt/R^3 using Cauchy-Schwarz in arc length.
-    torque = F(3, 2) * c * D**2 / (1 - z) ** 3
-    change = k * torque * roots(_PI / (2 * speed * alpha * P**3))[1]
-    if h <= change:
-        return
-    # At a first hit of r=D the energy would exceed its initial value.
-    tide = c * mu * D**2 / ((1 - z) * P**3)
-    threshold = (
-        mu * ((h - change) ** 2 / (2 * D**2) - p / D) + nu * (S - loss) / 2 - tide
-    )
-    if E >= threshold:
-        return
-    return dict(
-        label="HYPERBOLIC_ESCAPE",
-        reason="outer distance curvature along the flight",
-        incoming=incoming,
-        outer_floor=short(P, False),
-        inner_cap=short(D, True),
-        inner_angular_floor=short(h - change, False),
-        speed_squared_bounds=[short(S - loss, False), short(T + loss, True)],
-    )
+
+    # Try the fast heuristic sigma first, then fallback bootstrap levels if needed.
+    sigmas = []
+    if S > best:
+        sigmas.append(max(F(0), S - F(8, 5) * best))
+    if not incoming or S > best:
+        sigmas.append(F(0))
+        if S > 0:
+            sigmas.append(S * F(3, 10))
+            sigmas.append(S * F(7, 10))
+    if not sigmas:
+        return None
+
+    fallback = None
+    seen = set()
+    for sigma in sigmas:
+        if sigma in seen or sigma < 0 or sigma >= S:
+            continue
+        seen.add(sigma)
+        speed = 2 * M + P * sigma
+        alpha = 1 - (M + Q / P**2) / speed
+        if alpha <= 0:
+            continue
+        root, root_hi = roots(alpha)
+        if incoming:
+            cost = Q * _PI / root
+            if impact - P * P * T - 2 * M * P <= cost / P:
+                continue
+            loss = cost / P**3
+        else:
+            gamma = cos0 / root_hi if cos0 > 0 else F(0)
+            I_ub, J_ub = _outgoing_arc_bounds(gamma)
+            loss = 2 * Q * I_ub / (root * P**3)
+        if S - loss <= sigma:
+            continue
+        # Bound the integral of dt/R^3 <= ds / (sqrt(speed) * R^(5/2)) via Cauchy-Schwarz.
+        torque = F(3, 2) * c * D**2 / (1 - z) ** 3
+        if incoming:
+            change = 2 * torque * roots(_PI / (2 * speed * alpha * P**3))[1]
+        else:
+            change = torque * roots(J_ub / (speed * root * (root + cos0) * P**3))[1]
+        # At a first hit of r=D the energy would exceed its initial value.
+        tide = c * mu * D**2 / ((1 - z) * P**3)
+        h_floor = h - change if h > change else F(0)
+        threshold = (
+            mu * (h_floor**2 / (2 * D**2) - p / D) + nu * (S - loss) / 2 - tide
+        )
+        if E >= threshold:
+            continue
+        if h > change:
+            return dict(
+                label="HYPERBOLIC_ESCAPE",
+                reason="outer distance curvature along the flight",
+                incoming=incoming,
+                outer_floor=short(P, False),
+                inner_cap=short(D, True),
+                inner_angular_floor=short(h - change, False),
+                speed_squared_bounds=[short(S - loss, False), short(T + loss, True)],
+            )
+        fallback = dict(
+            label="NOT_BOUNDED",
+            reason="outer distance curvature or future inner singularity",
+            incoming=incoming,
+            outer_floor=short(P, False),
+            inner_cap=short(D, True),
+            speed_squared_bounds=[short(S - loss, False), short(T + loss, True)],
+        )
+    return fallback
 
 
 def flyby(m, q, v):
     M = sum(m)
     E = energy_hi(m, q, v)
+    best_nb = None
     for k in range(3):
         i, j = (k + 1) % 3, (k + 2) % 3
         a, b, c = m[i], m[j], m[k]
@@ -76,10 +143,10 @@ def flyby(m, q, v):
         if R <= r or not R or speed * R <= 2 * M:
             continue
         h = roots(norm2(cross(x, u)))[0]
-        if not h:
-            continue
         S, T = speed - 2 * M / R, speed - 2 * M / Rhi
-        incoming = dot(y, w) < 0
+        yw = dot(y, w)
+        incoming = yw < 0
+        cos0 = F(0) if incoming else yw / (Rhi * roots(speed)[1])
         impact = norm2(cross(y, w))
         if incoming:
             kepler = impact / (M + roots(M * M + T * impact)[1])
@@ -96,14 +163,20 @@ def flyby(m, q, v):
         caps = [
             F(short(r * F(f, 100), True)) for f in (125, 145, 175, 210, 110, 270, 400)
         ]
-        # A data-dependent cap for eccentric binaries.
+        # Data-dependent caps for eccentric binaries.
         binding = p / r - norm2(u) / 2
         if binding > 0:
-            caps.append(F(21, 20) * p / binding)
+            for num in (105, 120, 145):
+                caps.append(F(num, 100) * p / binding)
         for P in floors:
             for D in caps:
                 if D <= r or D >= P:
                     continue
-                result = _trial(p, c, beta, mu, nu, E, S, T, impact, h, P, D, incoming)
+                result = _trial(
+                    p, c, beta, mu, nu, E, S, T, impact, h, P, D, incoming, cos0
+                )
                 if result:
-                    return dict(result, single=k + 1)
+                    if result["label"] == "HYPERBOLIC_ESCAPE":
+                        return dict(result, single=k + 1)
+                    best_nb = result
+    return best_nb

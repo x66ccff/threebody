@@ -11,7 +11,9 @@ class TestEscape(unittest.TestCase):
             positions=[[0, -1], [0, 1], [10, 0]],
             velocities=[["-1/2", 0], ["1/2", 0], [".77", ".6"]],
         )
-        self.assertEqual(classify(**d, mode="analytic", refine=True).label, "UNKNOWN")
+        self.assertEqual(classify(**d, mode="analytic", refine=False).label, "UNKNOWN")
+        c = classify(**d, mode="analytic", refine=True)
+        self.assertEqual((c.label, c.single), ("HYPERBOLIC_ESCAPE", 3))
         self.assertEqual(search_escape(**d, max_level=1).label, "UNKNOWN")
         r = search_escape(**d, max_level=5)
         self.assertEqual((r.label, r.single), ("HYPERBOLIC_ESCAPE", 3))

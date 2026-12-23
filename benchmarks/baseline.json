@@ -1,0 +1,221 @@
+{
+  "version": "0.1.1",
+  "benchmark_schema": "threebody-benchmark-v1",
+  "benchmark_count": 300,
+  "footprint": {
+    "py_bytes": 104904,
+    "data_bytes": 23077,
+    "total_src_bytes": 127981
+  },
+  "invariance": {
+    "example_relabeling": "24/24",
+    "example_relabeling_ok": true,
+    "benchmark_invariance_checked": 40,
+    "benchmark_invariance_passed": 40,
+    "benchmark_invariance_ok": true,
+    "failures": []
+  },
+  "fast": {
+    "total": 300,
+    "decided": 80,
+    "coverage": 0.266667,
+    "unknown": 220,
+    "contradictions": 0,
+    "contradiction_samples": [],
+    "median_ms": 5.1913,
+    "p95_ms": 6.0652,
+    "per_regime": {
+      "democratic_3d": {
+        "total": 50,
+        "decided": 30,
+        "coverage": 0.6,
+        "labels": {
+          "NOT_BOUNDED": 30,
+          "UNKNOWN": 20
+        }
+      },
+      "flyby_scattering": {
+        "total": 50,
+        "decided": 25,
+        "coverage": 0.5,
+        "labels": {
+          "NOT_BOUNDED": 25,
+          "UNKNOWN": 25
+        }
+      },
+      "hierarchical_bounded": {
+        "total": 50,
+        "decided": 0,
+        "coverage": 0.0,
+        "labels": {
+          "UNKNOWN": 50
+        }
+      },
+      "hierarchical_escape": {
+        "total": 50,
+        "decided": 14,
+        "coverage": 0.28,
+        "labels": {
+          "HYPERBOLIC_ESCAPE": 1,
+          "NOT_BOUNDED": 13,
+          "UNKNOWN": 36
+        }
+      },
+      "light_third_body": {
+        "total": 50,
+        "decided": 5,
+        "coverage": 0.1,
+        "labels": {
+          "HYPERBOLIC_ESCAPE": 5,
+          "UNKNOWN": 45
+        }
+      },
+      "near_threshold_radial": {
+        "total": 50,
+        "decided": 6,
+        "coverage": 0.12,
+        "labels": {
+          "HYPERBOLIC_ESCAPE": 5,
+          "NOT_BOUNDED": 1,
+          "UNKNOWN": 44
+        }
+      }
+    }
+  },
+  "refined": {
+    "total": 300,
+    "decided": 160,
+    "coverage": 0.533333,
+    "unknown": 140,
+    "contradictions": 0,
+    "contradiction_samples": [],
+    "median_ms": 6.9368,
+    "p95_ms": 49.1008,
+    "per_regime": {
+      "democratic_3d": {
+        "total": 50,
+        "decided": 31,
+        "coverage": 0.62,
+        "labels": {
+          "HYPERBOLIC_ESCAPE": 1,
+          "NOT_BOUNDED": 30,
+          "UNKNOWN": 19
+        }
+      },
+      "flyby_scattering": {
+        "total": 50,
+        "decided": 33,
+        "coverage": 0.66,
+        "labels": {
+          "HYPERBOLIC_ESCAPE": 12,
+          "NOT_BOUNDED": 21,
+          "UNKNOWN": 17
+        }
+      },
+      "hierarchical_bounded": {
+        "total": 50,
+        "decided": 0,
+        "coverage": 0.0,
+        "labels": {
+          "UNKNOWN": 50
+        }
+      },
+      "hierarchical_escape": {
+        "total": 50,
+        "decided": 34,
+        "coverage": 0.68,
+        "labels": {
+          "HYPERBOLIC_ESCAPE": 26,
+          "NOT_BOUNDED": 8,
+          "UNKNOWN": 16
+        }
+      },
+      "light_third_body": {
+        "total": 50,
+        "decided": 30,
+        "coverage": 0.6,
+        "labels": {
+          "HYPERBOLIC_ESCAPE": 30,
+          "UNKNOWN": 20
+        }
+      },
+      "near_threshold_radial": {
+        "total": 50,
+        "decided": 32,
+        "coverage": 0.64,
+        "labels": {
+          "HYPERBOLIC_ESCAPE": 31,
+          "NOT_BOUNDED": 1,
+          "UNKNOWN": 18
+        }
+      }
+    }
+  },
+  "analytic": {
+    "total": 60,
+    "decided": 34,
+    "coverage": 0.566667,
+    "unknown": 26,
+    "contradictions": 0,
+    "contradiction_samples": [],
+    "median_ms": 3.9886,
+    "p95_ms": 1244.5403,
+    "per_regime": {
+      "democratic_3d": {
+        "total": 10,
+        "decided": 6,
+        "coverage": 0.6,
+        "labels": {
+          "NOT_BOUNDED": 6,
+          "UNKNOWN": 4
+        }
+      },
+      "flyby_scattering": {
+        "total": 10,
+        "decided": 7,
+        "coverage": 0.7,
+        "labels": {
+          "HYPERBOLIC_ESCAPE": 3,
+          "NOT_BOUNDED": 4,
+          "UNKNOWN": 3
+        }
+      },
+      "hierarchical_bounded": {
+        "total": 10,
+        "decided": 0,
+        "coverage": 0.0,
+        "labels": {
+          "UNKNOWN": 10
+        }
+      },
+      "hierarchical_escape": {
+        "total": 10,
+        "decided": 6,
+        "coverage": 0.6,
+        "labels": {
+          "HYPERBOLIC_ESCAPE": 5,
+          "NOT_BOUNDED": 1,
+          "UNKNOWN": 4
+        }
+      },
+      "light_third_body": {
+        "total": 10,
+        "decided": 8,
+        "coverage": 0.8,
+        "labels": {
+          "HYPERBOLIC_ESCAPE": 8,
+          "UNKNOWN": 2
+        }
+      },
+      "near_threshold_radial": {
+        "total": 10,
+        "decided": 7,
+        "coverage": 0.7,
+        "labels": {
+          "HYPERBOLIC_ESCAPE": 7,
+          "UNKNOWN": 3
+        }
+      }
+    }
+  }
+}
