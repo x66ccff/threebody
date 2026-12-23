@@ -193,19 +193,23 @@ from .estimate import flyby_estimate
 from .spatial import (
     SpatialBranches,
     TwoEpochResult,
+    UnpairedBranchModel,
     scalar_invariants,
     signed_area_determinant,
     spatial_branches,
     reconstruct_two_epoch,
+    fit_unpaired_branch_model,
 )
 
 __all__ = [
     "SpatialBranches",
     "TwoEpochResult",
+    "UnpairedBranchModel",
     "scalar_invariants",
     "signed_area_determinant",
     "spatial_branches",
     "reconstruct_two_epoch",
+    "fit_unpaired_branch_model",
     "planar_pair",
     "euler_band",
     "flyby_estimate",

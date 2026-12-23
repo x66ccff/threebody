@@ -5,6 +5,8 @@ from fractions import Fraction as F
 from threebody import (
     SpatialBranches,
     TwoEpochResult,
+    UnpairedBranchModel,
+    fit_unpaired_branch_model,
     reconstruct_two_epoch,
     scalar_invariants,
     signed_area_determinant,
@@ -112,6 +114,29 @@ class TestSpatial(unittest.TestCase):
             self.assertAlmostEqual(rec.h, ep1["h"], places=10)
             self.assertAlmostEqual(rec.dt, dt_true, delta=2e-3)
             self.assertGreater(rec.d_proj, 1e-4)
+
+    def test_unpaired_branch_model_prior_reversal(self):
+        # Isotropic nominal odds favor t_plus (0.65 vs 0.35), while the true
+        # anisotropic population strongly favors negative spin t_minus = -1.0 (85%).
+        radial = []
+        transverse = []
+        for idx in range(200):
+            tm = -1.0 - 0.1 * ((idx % 5) - 2)
+            tp = 1.0 + 0.1 * ((idx % 5) - 2)
+            fm = (tm, tm * tm)
+            fp = (tp, tp * tp)
+            radial.append((0.35, 0.65, fm, fp))
+            # Independent unlabeled transverse cohort drawn 85% from minus, 15% from plus
+            transverse.append(fm if (idx % 20) < 17 else fp)
+
+        model = fit_unpaired_branch_model(radial, transverse, ridge=1e-3)
+        self.assertIsInstance(model, UnpairedBranchModel)
+        self.assertLess(model.grad_norm, 1e-8)
+        qm, qp = model.predict_proba(0.35, 0.65, (-1.0, 1.0), (1.0, 1.0))
+        # Must reverse the nominal 0.65 preference for plus and match ~0.85 for minus
+        self.assertGreater(qm, 0.80)
+        self.assertLess(qp, 0.20)
+        self.assertAlmostEqual(qm + qp, 1.0, places=12)
 
 
 if __name__ == "__main__":

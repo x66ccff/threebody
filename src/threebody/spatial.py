@@ -423,3 +423,143 @@ def reconstruct_two_epoch(masses, epoch0, epoch1, *, G=1.0, dt=None, steps=4) ->
     if res_p < res_m:
         return TwoEpochResult(1, br.h_plus, dt_est, res_m, res_p, d_proj)
     return TwoEpochResult(-1, br.h_minus, dt_est, res_m, res_p, d_proj)
+
+
+@dataclass(frozen=True)
+class UnpairedBranchModel:
+    """Convex ridge-regularized log-density tilt fitted from two unlabeled cohorts."""
+
+    weights: tuple[float, ...]
+    ridge: float
+    iterations: int
+    grad_norm: float
+
+    def predict_proba(self, p_minus, p_plus, feat_minus, feat_plus):
+        """Return tilted branch probabilities (q_minus, q_plus)."""
+        if p_minus <= 0.0:
+            return (0.0, 1.0)
+        if p_plus <= 0.0:
+            return (1.0, 0.0)
+        logit = math.log(p_plus / p_minus) + sum(
+            w * (fp - fm) for w, fm, fp in zip(self.weights, feat_minus, feat_plus)
+        )
+        if logit >= 0.0:
+            z = math.exp(-logit)
+            q_plus = 1.0 / (1.0 + z)
+        else:
+            z = math.exp(logit)
+            q_plus = z / (1.0 + z)
+        return (1.0 - q_plus, q_plus)
+
+
+def _solve_linear(A, b):
+    """Solve dense SPD linear system A x = b via Gaussian elimination with pivoting."""
+    n = len(b)
+    M = [list(row) + [b[i]] for i, row in enumerate(A)]
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: abs(M[r][col]))
+        M[col], M[piv] = M[piv], M[col]
+        diag = M[col][col]
+        if abs(diag) <= 1e-18:
+            raise ValueError("Singular Hessian in unpaired branch solver.")
+        for r in range(col + 1, n):
+            fac = M[r][col] / diag
+            for c in range(col, n + 1):
+                M[r][c] -= fac * M[col][c]
+    x = [0.0] * n
+    for r in range(n - 1, -1, -1):
+        s = M[r][n] - sum(M[r][c] * x[c] for c in range(r + 1, n))
+        x[r] = s / M[r][r]
+    return x
+
+
+def fit_unpaired_branch_model(
+    radial_cohort, transverse_cohort, *, ridge=1e-2, max_iter=30, tol=1e-10
+) -> UnpairedBranchModel:
+    """Fit anisotropic branch tilt phi(C, t) = w . psi(C, t) without branch labels.
+
+    Minimizes the strictly convex unpaired objective (Equation 5 of the paper):
+        L(w) = avg_radial log(p_- exp(w.psi_-) + p_+ exp(w.psi_+))
+               - avg_transverse (w.psi) + (ridge / 2) ||w||^2.
+
+    radial_cohort: sequence of (p_minus, p_plus, feat_minus, feat_plus).
+    transverse_cohort: sequence of feat_realized vectors.
+    """
+    if ridge <= 0.0:
+        raise ValueError("ridge must be positive.")
+    rad = list(radial_cohort)
+    trans = [tuple(map(float, row)) for row in transverse_cohort]
+    if not rad or not trans:
+        raise ValueError("Both radial_cohort and transverse_cohort must be non-empty.")
+
+    d = len(trans[0])
+    mean_trans = [sum(row[j] for row in trans) / len(trans) for j in range(d)]
+    parsed_rad = []
+    for item in rad:
+        pm, pp, fm, fp = item
+        fm = tuple(map(float, fm))
+        fp = tuple(map(float, fp))
+        if len(fm) != d or len(fp) != d:
+            raise ValueError("Feature dimension mismatch between cohorts.")
+        if pm <= 0.0 or pp <= 0.0:
+            continue
+        parsed_rad.append((math.log(pp / pm), fm, fp, tuple(fp[j] - fm[j] for j in range(d))))
+    if not parsed_rad:
+        raise ValueError("No valid radial cohort items with positive branch odds.")
+
+    n_r = len(parsed_rad)
+    w = [0.0] * d
+
+    def obj_and_grad_hess(wv):
+        loss = 0.5 * ridge * sum(x * x for x in wv) - sum(wv[j] * mean_trans[j] for j in range(d))
+        grad = [ridge * wv[j] - mean_trans[j] for j in range(d)]
+        H = [[ridge if i == j else 0.0 for j in range(d)] for i in range(d)]
+        for log_odds, fm, fp, df in parsed_rad:
+            dot_m = sum(wv[j] * fm[j] for j in range(d))
+            dot_p = sum(wv[j] * fp[j] for j in range(d))
+            # log(p_- e^{dot_m} + p_+ e^{dot_p}) up to constant log(p_-):
+            # dot_m + log(1 + exp(log_odds + dot_p - dot_m))
+            z = log_odds + dot_p - dot_m
+            if z >= 0.0:
+                ez = math.exp(-z)
+                lse = dot_p + log_odds + math.log1p(ez)
+                qp = 1.0 / (1.0 + ez)
+            else:
+                ez = math.exp(z)
+                lse = dot_m + math.log1p(ez)
+                qp = ez / (1.0 + ez)
+            qm = 1.0 - qp
+            loss += lse / n_r
+            var = qp * qm / n_r
+            for j in range(d):
+                grad[j] += (qm * fm[j] + qp * fp[j]) / n_r
+                dfj = df[j]
+                if dfj:
+                    vdfj = var * dfj
+                    for k in range(d):
+                        H[j][k] += vdfj * df[k]
+        return loss, grad, H
+
+    gnorm = float("inf")
+    it = 0
+    for it in range(1, max_iter + 1):
+        loss, grad, H = obj_and_grad_hess(w)
+        gnorm = math.sqrt(sum(g * g for g in grad))
+        if gnorm <= tol:
+            break
+        step = _solve_linear(H, [-g for g in grad])
+        # Backtracking Armijo line search
+        alpha = 1.0
+        slope = sum(grad[j] * step[j] for j in range(d))
+        while alpha > 1e-6:
+            w_try = [w[j] + alpha * step[j] for j in range(d)]
+            loss_try, _, _ = obj_and_grad_hess(w_try)
+            if loss_try <= loss + 1e-4 * alpha * slope:
+                w = w_try
+                break
+            alpha *= 0.5
+        else:
+            w = [w[j] + alpha * step[j] for j in range(d)]
+
+    return UnpairedBranchModel(tuple(w), float(ridge), it, gnorm)
+

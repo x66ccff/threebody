@@ -47,7 +47,27 @@ def _outgoing_arc_bounds(gamma, steps=16):
     return min(i_tail, i_sum / steps), min(j_tail, j_sum / steps)
 
 
-def _trial(p, c, beta, mu, nu, E, S, T, impact, h, P, D, incoming, cos0=F(0)):
+def _incoming_arc_bounds(u0, steps=16):
+    """Strict rational upper bounds (I_in, J_in) on the finite approaching leg [0, u0].
+
+    Since (1 + u^2)^(-2) and (1 + u^2)^(-1) are strictly decreasing on [0, u0],
+    left-endpoint Riemann sums give strict rational upper bounds capped by pi/4 and pi/2.
+    """
+    if u0 <= 0:
+        return F(0), F(0)
+    u0_s = F(short(u0, True))
+    h = u0_s / steps
+    i_sum = F(0)
+    j_sum = F(0)
+    for m in range(steps):
+        u = m * h
+        den = 1 + u * u
+        i_sum += F(1) / (den * den)
+        j_sum += F(1) / den
+    return min(_PI / 4, i_sum * h), min(_PI / 2, j_sum * h)
+
+
+def _trial(p, c, beta, mu, nu, E, S, T, impact, h, P, D, incoming, cos0=F(0), in_bounds=None):
     """Check the three inequalities for a proposed pair of length scales."""
     M = p + c
     if P <= beta * D:
@@ -81,10 +101,16 @@ def _trial(p, c, beta, mu, nu, E, S, T, impact, h, P, D, incoming, cos0=F(0)):
             continue
         root, root_hi = roots(alpha)
         if incoming:
-            cost = Q * _PI / root
-            if impact - P * P * T - 2 * M * P <= cost / P:
-                continue
-            loss = cost / P**3
+            if in_bounds is not None:
+                i_in, j_in, sin0 = in_bounds
+                if impact - P * P * T - 2 * M * P <= 4 * Q * i_in / (root * P):
+                    continue
+                loss = 2 * Q * (i_in + _PI / 4) / (root * P**3)
+            else:
+                cost = Q * _PI / root
+                if impact - P * P * T - 2 * M * P <= cost / P:
+                    continue
+                loss = cost / P**3
         else:
             gamma = cos0 / root_hi if cos0 > 0 else F(0)
             I_ub, J_ub = _outgoing_arc_bounds(gamma)
@@ -94,11 +120,17 @@ def _trial(p, c, beta, mu, nu, E, S, T, impact, h, P, D, incoming, cos0=F(0)):
         # Bound the integral of dt/R^3 <= ds / (sqrt(speed) * R^(5/2)) via Cauchy-Schwarz.
         torque = F(3, 2) * c * D**2 / (1 - z) ** 3
         if incoming:
-            change = 2 * torque * roots(_PI / (2 * speed * alpha * P**3))[1]
+            if in_bounds is not None:
+                _, j_in, sin0 = in_bounds
+                ch_in = torque * roots(j_in * sin0 / (speed * alpha * P**3))[1]
+                ch_out = torque * roots(_PI / (2 * speed * alpha * P**3))[1]
+                change = ch_in + ch_out
+            else:
+                change = 2 * torque * roots(_PI / (2 * speed * alpha * P**3))[1]
         else:
             change = torque * roots(J_ub / (speed * root * (root + cos0) * P**3))[1]
-        # At a first hit of r=D the energy would exceed its initial value.
-        tide = c * mu * D**2 / ((1 - z) * P**3)
+        # Exact dipole-canceled collinear tidal potential bound (proved in ArcMonotone.lean).
+        tide = c * mu * D**2 / ((1 - z) * (1 + (1 - beta) * D / P) * P**3)
         h_floor = h - change if h > change else F(0)
         threshold = (
             mu * (h_floor**2 / (2 * D**2) - p / D) + nu * (S - loss) / 2 - tide
@@ -169,11 +201,20 @@ def flyby(m, q, v):
             for num in (105, 120, 145):
                 caps.append(F(num, 100) * p / binding)
         for P in floors:
+            in_bounds = None
+            if incoming:
+                if P >= Rhi:
+                    in_bounds = (F(0), F(0), F(0))
+                else:
+                    u0 = roots((Rhi * Rhi) / (P * P) - 1)[1]
+                    sin0 = roots(1 - (P * P) / (Rhi * Rhi))[1]
+                    i_in, j_in = _incoming_arc_bounds(u0)
+                    in_bounds = (i_in, j_in, sin0)
             for D in caps:
                 if D <= r or D >= P:
                     continue
                 result = _trial(
-                    p, c, beta, mu, nu, E, S, T, impact, h, P, D, incoming, cos0
+                    p, c, beta, mu, nu, E, S, T, impact, h, P, D, incoming, cos0, in_bounds
                 )
                 if result:
                     if result["label"] == "HYPERBOLIC_ESCAPE":

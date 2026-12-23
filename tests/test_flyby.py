@@ -165,3 +165,19 @@ class TestFlyby(unittest.TestCase):
             self.assertGreaterEqual(float(j_ub), j_ex)
             if g > 0:
                 self.assertLess(float(i_ub), math.pi / 4)
+
+    def test_incoming_arc_bounds_strict_and_tight(self):
+        import math
+        from fractions import Fraction as F
+        from threebody._flyby import _incoming_arc_bounds
+
+        for num, den in [(1, 4), (1, 2), (1, 1), (2, 1)]:
+            u0 = F(num, den)
+            i_in, j_in = _incoming_arc_bounds(u0)
+            uf = float(u0)
+            i_ex = 0.5 * (math.atan(uf) + uf / (1.0 + uf * uf))
+            j_ex = math.atan(uf)
+            self.assertGreaterEqual(float(i_in), i_ex)
+            self.assertGreaterEqual(float(j_in), j_ex)
+            self.assertLessEqual(float(i_in), float(F(355, 113) / 4))
+            self.assertLessEqual(float(j_in), float(F(355, 113) / 2))
