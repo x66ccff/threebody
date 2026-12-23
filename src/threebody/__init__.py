@@ -190,8 +190,22 @@ from .distances import DistanceData, distance_data, first_distance_difference
 from .pairs import planar_pair
 from .euler import euler_band
 from .estimate import flyby_estimate
+from .spatial import (
+    SpatialBranches,
+    TwoEpochResult,
+    scalar_invariants,
+    signed_area_determinant,
+    spatial_branches,
+    reconstruct_two_epoch,
+)
 
 __all__ = [
+    "SpatialBranches",
+    "TwoEpochResult",
+    "scalar_invariants",
+    "signed_area_determinant",
+    "spatial_branches",
+    "reconstruct_two_epoch",
     "planar_pair",
     "euler_band",
     "flyby_estimate",
