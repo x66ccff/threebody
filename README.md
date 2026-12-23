@@ -145,9 +145,27 @@ threebody planar.json --directions
 
 The same commands work with python -m threebody. JSON keys follow the Python example. Use a dash as the file name to read from standard input. JSON Lines emits one object per state and stops at the first malformed line.
 
+## 3D spatial branches and two-epoch reconstruction
+
+~~~python
+from threebody import (
+    scalar_invariants,
+    signed_area_determinant,
+    spatial_branches,
+    reconstruct_two_epoch,
+    fit_unpaired_branch_model,
+)
+
+# Nine pairwise scalars (E, R, V) on edges (12, 32, 13) determine two rank-3 branches
+br = spatial_branches((1, 1, 2), (2, 0, 2), (5, 4, 5))
+print(br.t_minus, br.t_plus, br.p_plus, br.preferred)  # 0.0, 1.0, 0.5714..., +1
+~~~
+
+See [`examples/spatial_3d.py`](examples/spatial_3d.py) for two-epoch scalar ODE branch reconstruction (`reconstruct_two_epoch`) and unlabeled two-cohort anisotropic posterior estimation (`fit_unpaired_branch_model`), all implemented in pure Python standard library.
+
 ## Additional tools and formal proofs
 
-Version `0.1.1` also includes pairwise scalar invariants and fifth-order cross-scalar comparisons (`distance_data`, `first_distance_difference`, `scalar_features`), approaching-body and tangential escape barriers (`refine=True`, `flyby_estimate`, `planar_pair`), linear vertical stability bands near collinear Euler orbits (`euler_band`), and interval distance monitors (`search_escape`, `search_unbounded`, `watch`, `gap_ceiling`, `distance_envelope`, `growth_index`). Machine-checked Lean 4 algebraic proofs accompany the repository under [`proofs/`](proofs/) (`Angular.lean` and `PriorShift.lean`).
+The package also includes pairwise scalar invariants and fifth-order cross-scalar comparisons (`distance_data`, `first_distance_difference`, `scalar_features`), approaching-body and outgoing arc-length escape barriers (`refine=True`, `flyby_estimate`, `planar_pair`), linear vertical stability bands near collinear Euler orbits (`euler_band`), and interval distance monitors (`search_escape`, `search_unbounded`, `watch`, `gap_ceiling`, `distance_envelope`, `growth_index`). Machine-checked Lean 4 algebraic proofs accompany the repository under [`proofs/`](proofs/) (`Angular.lean`, `PriorShift.lean`, and `ArcMonotone.lean`). Release cadence and monotonic benchmark gates are documented in [`RELEASE_PLAN.md`](RELEASE_PLAN.md).
 
 ## Scope
 
