@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "threebody"
-version = "0.1.0"
+version = "0.1.1"
 description = "Newtonian three-body stability and escape tests, with symbolic search for promising velocity directions"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -26,7 +26,6 @@ threebody = "threebody.__main__:main"
 
 [tool.setuptools.package-data]
 threebody = ["data/*.json"]
-
 
 [project.urls]
 Repository = "https://github.com/x66ccff/threebody"

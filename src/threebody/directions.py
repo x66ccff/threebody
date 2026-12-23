@@ -117,8 +117,7 @@ def propose_directions(
 
 def miracle1(masses, positions, velocities, G=1):
     """Historical screening score in the center-of-mass frame. Unit and order sensitive."""
-    m, r, v, _ = _planar(masses, positions, velocities, G)
-    _, _, q = _components(m, r, v, G)
+    m, r, v, q = _scalar_data(masses, positions, velocities, G)
     speed = [hypot(*x) for x in v]
     if min(speed) == 0:
         raise ValueError("miracle1 requires nonzero speeds in the center-of-mass frame")
@@ -139,3 +138,53 @@ def miracle1(masses, positions, velocities, G=1):
         + z
     )
     return abs(f) ** (2 / 3) / (1 + q + q**3 * prod**2)
+
+
+def _scalar_data(masses, positions, velocities, G):
+    # Internal velocities in 2D or 3D. This extension agrees with the planar
+    # historical formula, including its dependence on physical mass units.
+    m, r, v = _parse(masses, positions, velocities, G)
+    total = sum(m)
+    cm = tuple(sum(t * a[k] for t, a in zip(m, v)) / total for k in range(3))
+    w = [tuple(map(float, sub(a, cm))) for a in v]
+    mass = [float(t / number(G)) for t in m]
+    pairs = [(0, 1), (1, 2), (2, 0)]
+    d = [hypot(*sub(r[i], r[j])) for i, j in pairs]
+    if min(d) <= 0:
+        raise ValueError("Coincident initial positions")
+    U = float(number(G)) * fsum(mass[i] * mass[j] / h for (i, j), h in zip(pairs, d))
+    K = fsum(t * hypot(*a) ** 2 for t, a in zip(mass, w)) / 2
+    if min(K, U) <= 0 or not isfinite(K + U):
+        raise ValueError("Degenerate scalar features")
+    return mass, r, w, K / U
+
+
+def scalar_features(masses, positions, velocities, G=1):
+    """Instantaneous normalized rates in 2D or 3D. No angular scan."""
+    m, r, w, ratio = _scalar_data(masses, positions, velocities, G)
+    M = fsum(m)
+    K = fsum(t * hypot(*a) ** 2 for t, a in zip(m, w)) / 2
+    rows = []
+    for i, j in [(0, 1), (1, 2), (2, 0)]:
+        x, u = sub(r[i], r[j]), sub(w[i], w[j])
+        rows.append((m[i] * m[j], hypot(*x), fsum(a * b for a, b in zip(x, u))))
+    I = fsum(p * d * d for p, d, l in rows) / M
+    tau = sqrt(I / (2 * K))
+    flow = (
+        -tau * fsum(p * l / d**3 for p, d, l in rows) / fsum(p / d for p, d, l in rows)
+    )
+    stretch = (
+        tau
+        * fsum(p * l * d**2 for p, d, l in rows)
+        / fsum(p * d**4 for p, d, l in rows)
+    )
+    radial = tuple(l / d for _, d, l in rows)
+    return dict(
+        flow=flow,
+        stretch=stretch,
+        score=flow * stretch,
+        ratio=ratio,
+        zero_ratio=zero_ratio(m),
+        pair_rates=radial,
+        cubic_rate=fsum((tau * l / d**2) ** 3 for _, d, l in rows),
+    )

@@ -2,7 +2,7 @@
 
 [![PyPI version](https://img.shields.io/pypi/v/threebody?color=356AC3)](https://pypi.org/project/threebody/)
 [![MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-356AC3.svg)](https://github.com/x66ccff/threebody/blob/main/LICENSE)
-[![v0.1.0 body relabeling, 9/24 matches (37.5%)](https://img.shields.io/badge/v0.1.0%20%7C%20body%20relabeling-9%2F24%20%2837.5%25%29-356AC3)](#body-relabeling)
+[![v0.1.1 body relabeling, 24/24 matches (100%)](https://img.shields.io/badge/v0.1.1%20%7C%20body%20relabeling-24%2F24%20%28100%25%29-356AC3)](#body-relabeling)
 
 **Will three bodies stay together, or will one escape?** Give `threebody` their masses, positions and velocities. It checks what can be determined from that starting state and returns `UNKNOWN` when the available tests are inconclusive.
 
@@ -84,12 +84,12 @@ The four examples are constructed research cases. Their outputs illustrate how l
 
 ## Body relabeling
 
-Renumbering the same three bodies should preserve the outcome and change the escapee's number accordingly. With the default settings in [threebody 0.1.0](https://pypi.org/project/threebody/0.1.0/), **9 of 24** orderings match the expected label and body number. The other 15 return `UNKNOWN`.
+Renumbering the same three bodies should preserve the outcome and change the escapee's number accordingly. With the default settings in `threebody 0.1.1`, **24 of 24** orderings match the expected label and body number (up from 9 of 24 in [0.1.0](https://pypi.org/project/threebody/0.1.0/)).
 
 Each of the four examples above has six possible orderings. A score of 100% means all 24 match. These are four physical systems, so this score measures sensitivity to numbering and cannot estimate accuracy on new orbits.
 
 <details>
-<summary>Reproduce the score with threebody 0.1.0</summary>
+<summary>Reproduce the score</summary>
 
 ~~~python
 from itertools import permutations
@@ -144,6 +144,10 @@ threebody planar.json --directions
 ~~~
 
 The same commands work with python -m threebody. JSON keys follow the Python example. Use a dash as the file name to read from standard input. JSON Lines emits one object per state and stops at the first malformed line.
+
+## Additional tools and formal proofs
+
+Version `0.1.1` also includes pairwise scalar invariants and fifth-order cross-scalar comparisons (`distance_data`, `first_distance_difference`, `scalar_features`), approaching-body and tangential escape barriers (`refine=True`, `flyby_estimate`, `planar_pair`), linear vertical stability bands near collinear Euler orbits (`euler_band`), and interval distance monitors (`search_escape`, `search_unbounded`, `watch`, `gap_ceiling`, `distance_envelope`, `growth_index`). Machine-checked Lean 4 algebraic proofs accompany the repository under [`proofs/`](proofs/) (`Angular.lean` and `PriorShift.lean`).
 
 ## Scope
 

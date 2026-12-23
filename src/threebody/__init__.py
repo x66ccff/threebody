@@ -8,7 +8,7 @@ from typing import Optional
 import json
 from . import _rules as rules
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 
 @dataclass(frozen=True)
@@ -66,9 +66,30 @@ def classify(
         d = dict(masses=m, positions=q, velocities=v)
         r = rules.energy_branch(m, q, v)
         if r is None and mode == "research":
-            r = rules.positive(d) or rules.escape(d)
+            from ._transfer import match
+            from ._cage import cage
+            from ._channel import channel
+            from ._split import split
+            from ._wide import wide
+
+            r = (
+                rules.positive(d)
+                or split(m, q, v)
+                or wide(m, q, v)
+                or channel(m, q, v)
+                or cage(m, q, v)
+                or match(m, q, v)
+            )
         if r is None:
             r = rules.previous(m, q, v)
+        if r["label"] == "UNKNOWN":
+            from ._symmetry import exclusion
+
+            r = exclusion(m, q, v) or r
+        if refine and mode == "research" and r["label"] == "UNKNOWN":
+            from .euler import confinement
+
+            r = confinement(m, q, v) or r
         bounds = None
         if "distance_lower" in r:
             bounds = (r["distance_lower"], r["distance_upper"])
@@ -78,9 +99,13 @@ def classify(
                 bounds = (b["min_distance_lower"], b["max_distance_upper"])
                 r.update(label="BOUNDED", reason="axial angular momentum and energy")
         if refine and r["label"] == "UNKNOWN":
+            from ._outgoing import angular
             from ._barrier import assess
 
+            r = angular(m, q, v) or r
             for k in range(3):
+                if r["label"] == "HYPERBOLIC_ESCAPE":
+                    break
                 status = assess((m, q + v), k)
                 if status == "escape":
                     r = dict(
@@ -94,6 +119,12 @@ def classify(
                         label="NOT_BOUNDED",
                         reason="outward motion or future singularity",
                     )
+        if refine and (
+            r["label"] == "UNKNOWN" or r.get("internal_energy") in ("positive", "zero")
+        ):
+            from ._flyby import flyby
+
+            r = flyby(m, q, v) or r
         who = r.get("single") if r["label"] == "HYPERBOLIC_ESCAPE" else None
         return Result(
             r["label"], r.get("reason", r.get("family", r["label"])), who, bounds, r
@@ -148,9 +179,32 @@ from .directions import (
     miracle1,
     zero_ratio,
     direction_features,
+    scalar_features,
 )
 
+from .escape import search_escape, search_unbounded
+from ._outgoing import distance_envelope, growth_index
+from .monitor import gap_ceiling, watch, WatchReading
+from .distances import DistanceData, distance_data, first_distance_difference
+
+from .pairs import planar_pair
+from .euler import euler_band
+from .estimate import flyby_estimate
+
 __all__ = [
+    "planar_pair",
+    "euler_band",
+    "flyby_estimate",
+    "watch",
+    "WatchReading",
+    "gap_ceiling",
+    "search_escape",
+    "search_unbounded",
+    "growth_index",
+    "distance_envelope",
+    "DistanceData",
+    "distance_data",
+    "first_distance_difference",
     "classify",
     "classify_many",
     "example",
@@ -160,4 +214,5 @@ __all__ = [
     "miracle1",
     "zero_ratio",
     "direction_features",
+    "scalar_features",
 ]
