@@ -7,7 +7,10 @@ from threebody import (
     TwoEpochResult,
     UnpairedBranchModel,
     fit_unpaired_branch_model,
+    propose_directions,
+    propose_directions_3d,
     reconstruct_two_epoch,
+    scalar_features,
     scalar_invariants,
     signed_area_determinant,
     spatial_branches,
@@ -137,6 +140,38 @@ class TestSpatial(unittest.TestCase):
         self.assertGreater(qm, 0.80)
         self.assertLess(qp, 0.20)
         self.assertAlmostEqual(qm + qp, 1.0, places=12)
+
+    def test_propose_directions_3d_optimality_and_planar_match(self):
+        # 1. Exact agreement with planar propose_directions on 2D states
+        st2 = dict(
+            masses=[1, 2, 3],
+            positions=[[1, 0], [0, 1], [-1, -1]],
+            velocities=[[0, 1], [1, 0], [0, -1]],
+        )
+        p2 = propose_directions(**st2)
+        p3 = propose_directions_3d(**st2)
+        self.assertAlmostEqual(p2[0].score, p3[0].score, places=12)
+
+        # 2. Full 3D triple: score matches scalar_features, preserves K/|U|,
+        #    and is invariant under rigid 3D rotation
+        masses = [1.2, 0.8, 1.5]
+        q = [[1.1, -0.3, 0.5], [-0.4, 0.9, -0.2], [0.2, -1.0, 0.7]]
+        v = [[0.5, 0.7, -0.4], [-0.6, 0.2, 0.5], [0.1, -0.6, 0.3]]
+        base_f = scalar_features(masses, q, v)
+        d_pos, d_neg = propose_directions_3d(masses, q, v)
+        f_pos = scalar_features(masses, q, d_pos.velocities)
+        f_neg = scalar_features(masses, q, d_neg.velocities)
+        self.assertAlmostEqual(d_pos.score, f_pos["score"], places=12)
+        self.assertAlmostEqual(d_neg.score, f_neg["score"], places=12)
+        self.assertAlmostEqual(f_pos["ratio"], base_f["ratio"], places=12)
+        self.assertGreaterEqual(d_pos.score, base_f["score"] - 1e-12)
+
+        # Rigid 3D rotation around x-axis preserves optimal score identically
+        th = 0.91
+        c, s = math.cos(th), math.sin(th)
+        rx = lambda row: [row[0], c * row[1] - s * row[2], s * row[1] + c * row[2]]
+        d_rot, _ = propose_directions_3d(masses, [rx(p) for p in q], [rx(u) for u in v])
+        self.assertAlmostEqual(d_pos.score, d_rot.score, places=12)
 
 
 if __name__ == "__main__":

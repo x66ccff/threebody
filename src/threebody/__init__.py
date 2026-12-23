@@ -176,6 +176,7 @@ def classify_many(states, **options):
 from .directions import (
     Direction,
     propose_directions,
+    propose_directions_3d,
     miracle1,
     zero_ratio,
     direction_features,
@@ -229,6 +230,7 @@ __all__ = [
     "Result",
     "Direction",
     "propose_directions",
+    "propose_directions_3d",
     "miracle1",
     "zero_ratio",
     "direction_features",

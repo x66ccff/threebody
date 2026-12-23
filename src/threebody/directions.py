@@ -115,6 +115,90 @@ def propose_directions(
     return one(1), one(-1)
 
 
+def _cross3(a, b):
+    return (
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    )
+
+
+def _rodrigues(vec, axis, c, s):
+    # Rotate 3D vector around unit axis by angle with cos=c, sin=s.
+    dot_av = fsum(a * b for a, b in zip(axis, vec))
+    cr = _cross3(axis, vec)
+    return tuple(
+        vec[k] * c + cr[k] * s + axis[k] * dot_av * (1.0 - c) for k in range(3)
+    )
+
+
+def propose_directions_3d(masses, positions, velocities, G=1, *, target_zero=False):
+    """Closed-form antipodal velocity rotations around the triangle normal in 3D.
+
+    Preserves center-of-mass velocity, out-of-plane velocity components, and
+    internal kinetic energy (unless target_zero=True). Reduces to
+    propose_directions() on planar xy triples up to axis orientation.
+    """
+    if type(target_zero) is not bool:
+        raise ValueError("Expected target_zero=True/False")
+    m_raw, q_raw, v_raw = _parse(masses, positions, velocities, G)
+    M = sum(m_raw)
+    cm = tuple(float(sum(t * a[k] for t, a in zip(m_raw, v_raw)) / M) for k in range(3))
+    q = [tuple(map(float, a)) for a in q_raw]
+    w = [tuple(float(a[k]) - cm[k] for k in range(3)) for a in v_raw]
+    m = [float(t / number(G)) for t in m_raw]
+
+    # Unit normal to the three-body triangle plane
+    n_vec = _cross3(sub(q[0], q[1]), sub(q[2], q[1]))
+    n_norm = hypot(*n_vec)
+    if n_norm < 1e-14:
+        raise ValueError("Collinear positions: triangle normal is undefined")
+    axis = tuple(x / n_norm for x in n_vec)
+
+    rows = []
+    for i, j in [(0, 1), (1, 2), (2, 0)]:
+        r_ij = sub(q[i], q[j])
+        w_ij = sub(w[i], w[j])
+        d = hypot(*r_ij)
+        if not d:
+            raise ValueError("Positions must be distinct at floating-point precision")
+        nw_ij = _cross3(axis, w_ij)
+        u0 = fsum(x * y for x, y in zip(r_ij, w_ij))
+        u90 = fsum(x * y for x, y in zip(r_ij, nw_ij))
+        rows.append((m[i] * m[j], d, fsum(y * y for y in w_ij), u0, u90))
+
+    S_kin = fsum(p * t for p, d, t, u0, u90 in rows)
+    if not S_kin:
+        raise ValueError("Nonzero relative velocity is required")
+    U = fsum(p / d for p, d, t, u0, u90 in rows)
+    L = fsum(p * d**4 for p, d, t, u0, u90 in rows)
+    tau = sqrt(fsum(p * d * d for p, d, t, u0, u90 in rows) / S_kin)
+    a, b = tuple(-tau * fsum(z[0] * z[k] / z[1] ** 3 for z in rows) / U for k in (3, 4))
+    c, d = tuple(tau * fsum(z[0] * z[k] * z[1] ** 2 for z in rows) / L for k in (3, 4))
+    ratio = S_kin / (2 * fsum(m) * float(number(G)) * U)
+    if not all(isfinite(x) for x in (a, b, c, d, ratio)) or ratio <= 0:
+        raise ValueError("Rescale the problem for floating-point diagnostics")
+    if min(hypot(a, b), hypot(c, d)) < 1e-14:
+        raise ValueError("Direction is undefined or poorly conditioned for this state")
+
+    t = (atan2(a * d + b * c, a * c - b * d) / 2) % pi
+    scale = sqrt(zero_ratio(m) / ratio) if target_zero else 1.0
+    C, S = cos(t), sin(t)
+    product = (a * C + b * S) * (c * C + d * S)
+    dim = len(velocities[0])
+
+    def one(sign):
+        V = []
+        for wi in w:
+            rot = _rodrigues(wi, axis, sign * C, sign * S)
+            V.append(tuple(cm[k] + scale * rot[k] for k in range(dim)))
+        if not all(isfinite(x) for row in V for x in row):
+            raise ValueError("Rescale the trial velocities")
+        return Direction(t if sign == 1 else t + pi, product, tuple(V))
+
+    return one(1), one(-1)
+
+
 def miracle1(masses, positions, velocities, G=1):
     """Historical screening score in the center-of-mass frame. Unit and order sensitive."""
     m, r, v, q = _scalar_data(masses, positions, velocities, G)
