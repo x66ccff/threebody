@@ -29,11 +29,14 @@ def boundary(speed):
 
 class TestAPI(unittest.TestCase):
     def test_barrier(self):
-        low, high = map(boundary, ["0.7919851548475724", "0.7919851548475725"])
+        low, mid, high = map(
+            boundary, ["0.79", "0.7919851548475724", "0.7919851548475725"]
+        )
         self.assertEqual(classify(**low, refine=True).label, "UNKNOWN")
         self.assertEqual(classify(**high).label, "UNKNOWN")
-        r = classify(**high, refine=True)
-        self.assertEqual((r.label, r.single), ("HYPERBOLIC_ESCAPE", 3))
+        for st in (mid, high):
+            r = classify(**st, refine=True)
+            self.assertEqual((r.label, r.single), ("HYPERBOLIC_ESCAPE", 3))
         for i in range(3):
             d = {k: v[i:] + v[:i] for k, v in high.items()}
             self.assertEqual(classify(**d, refine=True).single, 3 - i)

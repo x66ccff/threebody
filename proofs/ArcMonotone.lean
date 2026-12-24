@@ -27,4 +27,11 @@ theorem collinear_dipole_cancel (a b R0 D : R) (h : a + b = 1) :
     a * b * D ^ 2 := by
   grind
 
+/-- Exact mass-symmetric dipole-canceled collinear tidal force identity
+    (cleared denominators) for mass fractions a + b = 1. -/
+theorem collinear_tidal_force_exact (a b s : R) (h : a + b = 1) :
+    a * (1 + a * s) ^ 2 + b * (1 - b * s) ^ 2 - (1 - b * s) ^ 2 * (1 + a * s) ^ 2 =
+    a * b * s ^ 2 * (3 + 2 * (a - b) * s - a * b * s ^ 2) := by
+  grind
+
 end ArcMonotone

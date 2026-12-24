@@ -72,8 +72,14 @@ def _trial(p, c, beta, mu, nu, E, S, T, impact, h, P, D, incoming, cos0=F(0), in
     M = p + c
     if P <= beta * D:
         return None
+    # Exact mass-symmetric dipole-canceled tidal force bound (proved in ArcMonotone.lean
+    # via collinear_tidal_force_exact and Szego's harmonic gradient inequality).
+    alpha_m = 1 - beta
     z = beta * D / P
-    Q = M * (mu / p) * D * D * (3 - 2 * z) / (1 - z) ** 2
+    z_a = alpha_m * D / P
+    Q = M * (mu / p) * D * D * (3 + 2 * (z_a - z) - z * z_a) / (
+        (1 - z) ** 2 * (1 + z_a) ** 2
+    )
     k = 2 if incoming else 1
     best = k * Q * _PI / (2 * P**3)
 
