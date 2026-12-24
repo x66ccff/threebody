@@ -425,6 +425,77 @@ def reconstruct_two_epoch(masses, epoch0, epoch1, *, G=1.0, dt=None, steps=4) ->
     return TwoEpochResult(-1, br.h_minus, dt_est, res_m, res_p, d_proj)
 
 
+def reconstruct_3d_state(masses, E, R, V, h=None, *, G=1.0):
+    """Reconstruct a canonical 3D center-of-mass state from scalar invariants (E, R, V, h).
+
+    Places the triangle in the xy-plane with x = q1 - q2 along +x and y = q3 - q2
+    in the upper half-plane, then factors the rank-1 normal-velocity Gram block.
+    If h is None, selects the preferred spatial branch from spatial_branches(E, R, V).
+    Returns a dict(masses=..., positions=..., velocities=..., G=...) compatible with classify(**state).
+    """
+    m1, m2, m3 = (float(m) for m in masses)
+    M = m1 + m2 + m3
+    if min(m1, m2, m3) <= 0.0 or float(G) <= 0.0:
+        raise ValueError("masses and G must be positive.")
+
+    e12, e32, e13 = (float(x) for x in E)
+    r12, r32, r13 = (float(x) for x in R)
+    v12, v32, v13 = (float(x) for x in V)
+
+    if h is None:
+        br = spatial_branches(E, R, V)
+        h_val = br.h_plus if br.preferred >= 0 else br.h_minus
+    else:
+        h_val = float(h)
+
+    xy = 0.5 * (e12 + e32 - e13)
+    uw = 0.5 * (v12 + v32 - v13)
+    s_sum = r12 + r32 - r13
+    xw = 0.5 * (s_sum + h_val)
+    yu = 0.5 * (s_sum - h_val)
+
+    w0_sq = e12 * e32 - xy * xy
+    if e12 <= 0.0 or w0_sq <= 0.0:
+        raise ValueError("Collinear or degenerate triangle: ||x x y||^2 <= 0.")
+    x_len = math.sqrt(e12)
+    w0 = math.sqrt(w0_sq)
+
+    x = (x_len, 0.0, 0.0)
+    y = (xy / x_len, w0 / x_len, 0.0)
+
+    u_x = r12 / x_len
+    u_y = (e12 * yu - xy * r12) / (x_len * w0)
+    w_x = xw / x_len
+    w_y = (e12 * r32 - xy * xw) / (x_len * w0)
+
+    n00 = max(0.0, v12 - u_x * u_x - u_y * u_y)
+    n11 = max(0.0, v32 - w_x * w_x - w_y * w_y)
+    n01 = uw - u_x * w_x - u_y * w_y
+
+    u_z = math.sqrt(n00)
+    w_z = math.copysign(math.sqrt(n11), n01) if n11 > 0.0 else 0.0
+    if u_z == 0.0 and w_z < 0.0:
+        w_z = -w_z
+
+    u = (u_x, u_y, u_z)
+    w = (w_x, w_y, w_z)
+
+    q2 = tuple(-(m1 * x[i] + m3 * y[i]) / M for i in range(3))
+    q1 = tuple(q2[i] + x[i] for i in range(3))
+    q3 = tuple(q2[i] + y[i] for i in range(3))
+
+    v2 = tuple(-(m1 * u[i] + m3 * w[i]) / M for i in range(3))
+    v1 = tuple(v2[i] + u[i] for i in range(3))
+    v3 = tuple(v2[i] + w[i] for i in range(3))
+
+    return {
+        "masses": (m1, m2, m3),
+        "positions": [q1, q2, q3],
+        "velocities": [v1, v2, v3],
+        "G": float(G),
+    }
+
+
 @dataclass(frozen=True)
 class UnpairedBranchModel:
     """Convex ridge-regularized log-density tilt fitted from two unlabeled cohorts."""

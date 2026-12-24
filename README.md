@@ -153,7 +153,9 @@ from threebody import (
     signed_area_determinant,
     spatial_branches,
     reconstruct_two_epoch,
+    reconstruct_3d_state,
     fit_unpaired_branch_model,
+    propose_directions_3d,
 )
 
 # Nine pairwise scalars (E, R, V) on edges (12, 32, 13) determine two rank-3 branches
@@ -161,7 +163,7 @@ br = spatial_branches((1, 1, 2), (2, 0, 2), (5, 4, 5))
 print(br.t_minus, br.t_plus, br.p_plus, br.preferred)  # 0.0, 1.0, 0.5714..., +1
 ~~~
 
-See [`examples/spatial_3d.py`](examples/spatial_3d.py) for two-epoch scalar ODE branch reconstruction (`reconstruct_two_epoch`) and unlabeled two-cohort anisotropic posterior estimation (`fit_unpaired_branch_model`), all implemented in pure Python standard library.
+See [`examples/spatial_3d.py`](examples/spatial_3d.py) for two-epoch scalar ODE branch reconstruction (`reconstruct_two_epoch`), canonical 3D center-of-mass state recovery (`reconstruct_3d_state`), 3D triangle-normal velocity rotation proposals (`propose_directions_3d`), and unlabeled two-cohort anisotropic posterior estimation (`fit_unpaired_branch_model`), all implemented in pure Python standard library.
 
 ## Additional tools and formal proofs
 

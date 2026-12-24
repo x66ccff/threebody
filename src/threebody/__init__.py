@@ -199,6 +199,7 @@ from .spatial import (
     signed_area_determinant,
     spatial_branches,
     reconstruct_two_epoch,
+    reconstruct_3d_state,
     fit_unpaired_branch_model,
 )
 
@@ -210,6 +211,7 @@ __all__ = [
     "signed_area_determinant",
     "spatial_branches",
     "reconstruct_two_epoch",
+    "reconstruct_3d_state",
     "fit_unpaired_branch_model",
     "planar_pair",
     "euler_band",

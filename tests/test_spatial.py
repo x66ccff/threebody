@@ -6,9 +6,11 @@ from threebody import (
     SpatialBranches,
     TwoEpochResult,
     UnpairedBranchModel,
+    classify,
     fit_unpaired_branch_model,
     propose_directions,
     propose_directions_3d,
+    reconstruct_3d_state,
     reconstruct_two_epoch,
     scalar_features,
     scalar_invariants,
@@ -172,6 +174,39 @@ class TestSpatial(unittest.TestCase):
         rx = lambda row: [row[0], c * row[1] - s * row[2], s * row[1] + c * row[2]]
         d_rot, _ = propose_directions_3d(masses, [rx(p) for p in q], [rx(u) for u in v])
         self.assertAlmostEqual(d_pos.score, d_rot.score, places=12)
+
+    def test_reconstruct_3d_state_and_end_to_end_classify(self):
+        # Escaping 3D hierarchical triple: tight inner binary (1, 2) + fast escaping body 3
+        masses = [1.0, 1.2, 0.8]
+        q0 = [[0.5, 0.0, 0.0], [-0.5, 0.1, 0.2], [6.0, 1.5, -1.2]]
+        v0 = [[0.0, 0.55, 0.1], [0.0, -0.45, -0.08], [1.2, 0.35, -0.25]]
+        q1, v1 = _rk4_newton(masses, q0, v0, 0.03, steps=60)
+
+        ep0 = scalar_invariants(q0, v0)
+        ep1 = scalar_invariants(q1, v1)
+        rec = reconstruct_two_epoch(masses, ep0, ep1)
+        state = reconstruct_3d_state(masses, ep1["E"], ep1["R"], ep1["V"], h=rec.h)
+
+        # Verify scalar invariants and center-of-mass frame are reproduced to < 1e-10
+        inv_rec = scalar_invariants(state["positions"], state["velocities"])
+        for key in ("E", "R", "V"):
+            for a, b in zip(ep1[key], inv_rec[key]):
+                self.assertAlmostEqual(a, b, places=10)
+        self.assertAlmostEqual(inv_rec["h"], ep1["h"], places=10)
+        self.assertAlmostEqual(inv_rec["D"], ep1["D"], places=10)
+        for d in range(3):
+            cm_q = sum(masses[i] * state["positions"][i][d] for i in range(3))
+            cm_v = sum(masses[i] * state["velocities"][i][d] for i in range(3))
+            self.assertAlmostEqual(cm_q, 0.0, places=12)
+            self.assertAlmostEqual(cm_v, 0.0, places=12)
+
+        # End-to-end: certified classification from reconstructed 3D state matches true state
+        true_res = classify(masses=masses, positions=q1, velocities=v1, refine=True)
+        rec_res = classify(**state, refine=True)
+        self.assertEqual(true_res.label, "HYPERBOLIC_ESCAPE")
+        self.assertEqual(true_res.single, 3)
+        self.assertEqual(rec_res.label, true_res.label)
+        self.assertEqual(rec_res.single, true_res.single)
 
 
 if __name__ == "__main__":

@@ -139,6 +139,8 @@ def previous(masses, positions, velocities):
             r = sqroot_upper(norm2(x))
             lowerV2 = dot(q, v) ** 2 / norm2(q)
             nu = c * (a + b) / M
+            a_min, b_max = (a, b) if a <= b else (b, a)
+            p_ab = a + b
             for delta in (
                 F(1001, 1000) * r,
                 F(5, 4) * r,
@@ -147,10 +149,12 @@ def previous(masses, positions, velocities):
                 F(1001, 1000) * a * b / h,
                 2 * a * b / h,
             ):
-                gap = Lo - max(a, b) * delta / (a + b)
+                gap = Lo - b_max * delta / p_ab
                 if gap <= 0 or delta <= r:
                     continue
-                e = lowerV2 - 2 * M / gap
+                e = lowerV2 - 2 * M * (
+                    a_min / (p_ab * gap) + b_max / (p_ab * (Lo + a_min * delta / p_ab))
+                )
                 if e > 0 and (nu * e / 2 + h) * delta > a * b:
                     safe = j2 * gap**4 * e > (mu * c * delta**2) ** 2
                     return dict(

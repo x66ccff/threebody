@@ -2,7 +2,9 @@
 
 import math
 from threebody import (
+    classify,
     fit_unpaired_branch_model,
+    reconstruct_3d_state,
     reconstruct_two_epoch,
     scalar_invariants,
     signed_area_determinant,
@@ -39,6 +41,11 @@ def main():
     ep1 = scalar_invariants(q1, v1)
     rec = reconstruct_two_epoch(masses, ep0, ep1)
     print(f"Two-epoch branch = {rec.branch:+d}, h = {rec.h:.6f} (true {ep1['h']:.6f}), dt_est = {rec.dt:.4f}")
+
+    # Reconstruct canonical 3D center-of-mass state from (E, R, V, h) and classify it
+    state = reconstruct_3d_state(masses, ep1["E"], ep1["R"], ep1["V"], h=rec.h)
+    res = classify(**state, refine=True)
+    print(f"Reconstructed 3D state classification: {res.label} ({res.reason})")
 
     # 3. Unlabeled two-cohort anisotropic branch posterior recovery
     radial = [(0.35, 0.65, (-1.0, 1.0), (1.0, 1.0)) for _ in range(40)]
